@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دفتر اليومية والمخزن</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3ee;--card:#fff;--ink:#16302b;--mute:#5d726c;--line:#c5d5cc;--acc:#1f5c8b;--in:#1d7a46;--out:#b23a30;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101c19;--card:#182925;--ink:#e6efea;--mute:#9bb0a9;--line:#2f4841;--acc:#7db6e0;--in:#6fd09a;--out:#ff9187;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101c19;--card:#182925;--ink:#e6efea;--mute:#9bb0a9;--line:#2f4841;--acc:#7db6e0;--in:#6fd09a;--out:#ff9187;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif}
+main{max-width:820px;margin:auto;padding:16px}
+h1{margin:0 0 12px;font-size:1.5rem}
+nav{display:flex;gap:4px;border-bottom:2px solid var(--line)}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:8px 12px}
+button{cursor:pointer}
+nav button{border:0;background:none;border-bottom:3px solid transparent}
+nav button[aria-selected=true]{border-color:var(--acc);font-weight:700}
+.sum{display:flex;flex-wrap:wrap;gap:24px;margin:16px 0}
+.sum b{display:block;font-size:1.6rem}
+.in{color:var(--in)}.out{color:var(--out)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
+form button{background:var(--acc);color:var(--bg);font-weight:700}
+.find{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:end}
+.find input{display:block;width:100%}
+.res{font-weight:700;font-size:1.1rem}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);margin-bottom:20px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mute);font-weight:600}
+#msg{color:var(--out);min-height:1.6em}
+[hidden]{display:none!important}
+.nodel td button{display:none}
+#login{max-width:320px;grid-template-columns:1fr}
+</style>
+</head>
+<body>
+<main>
+<h1>دفتر اليومية والمخزن</h1>
+<div id="msg" role="status">جارٍ التحميل…</div>
+<form id="login" hidden><input name="email" type="email" placeholder="الإيميل" required><input name="pass" type="password" placeholder="كلمة السر" required><button>دخول</button></form>
+<div id="app" hidden><p><span id="who"></span> <button type="button" id="logout">خروج</button></p>
+<nav><button id="t1" aria-selected="true">الحسابات اليومية</button><button id="t2" aria-selected="false">المخزن</button><button id="t3" aria-selected="false" hidden>المستخدمين</button></nav>
+
+
+<p id="bk" hidden><button type="button" id="save">حفظ نسخة احتياطية</button> <label>استرجاع النسخة <input type="file" id="load" accept=".json"></label></p>
+
+<section id="s1">
+<div class="sum">
+<div>وارد اليوم<b class="in" id="dIn">0</b></div>
+<div>مصروف اليوم<b class="out" id="dOut">0</b></div>
+<div>رصيد الخزنة الكلي<b id="bal">0</b></div>
+</div>
+<form id="f1">
+<input name="date" type="date" required aria-label="التاريخ">
+<select name="type" aria-label="النوع"><option value="in">وارد</option><option value="out">مصروف</option></select>
+<input name="cat" list="cats" placeholder="البند" required>
+<datalist id="cats"></datalist>
+<input name="amount" type="number" min="0.01" step="any" placeholder="المبلغ" required>
+<input name="note" placeholder="البيان" required>
+<button disabled>تسجيل العملية</button>
+</form>
+<h2>بحث</h2>
+<div class="find">
+<label>البند أو البيان<input id="q1" type="search"></label>
+<label>من تاريخ<input id="from1" type="date"></label>
+<label>إلى تاريخ<input id="to1" type="date"></label>
+<button type="button" id="clr1">مسح البحث</button>
+</div>
+<p id="res1" class="res" hidden></p>
+<div class="wrap"><table><thead><tr><th>التاريخ</th><th>البند</th><th>البيان</th><th>وارد</th><th>مصروف</th><th></th></tr></thead><tbody id="b1"></tbody></table></div>
+</section>
+
+<section id="s2" hidden>
+<form id="f2">
+<input name="date" type="date" required aria-label="التاريخ">
+<input name="item" list="items" placeholder="اسم الصنف" required>
+<datalist id="items"></datalist>
+<input name="size" placeholder="المقاس" required>
+<select name="type" aria-label="الحركة"><option value="in">إضافة للمخزن</option><option value="out">صرف من المخزن</option></select>
+<input name="qty" type="number" min="0.01" step="any" placeholder="الكمية" required>
+<button disabled>تسجيل الحركة</button>
+</form>
+<h2>بحث</h2>
+<div class="find">
+<label>الصنف أو المقاس<input id="q2" type="search"></label>
+<label>من تاريخ<input id="from2" type="date"></label>
+<label>إلى تاريخ<input id="to2" type="date"></label>
+<button type="button" id="clr2">مسح البحث</button>
+</div>
+<p id="res2" class="res" hidden></p>
+<h2>رصيد الأصناف</h2>
+<div class="wrap"><table><thead><tr><th>الصنف</th><th>المقاس</th><th>داخل</th><th>خارج</th><th>الرصيد</th></tr></thead><tbody id="b2"></tbody></table></div>
+<h2>حركة المخزن</h2>
+<div class="wrap"><table><thead><tr><th>التاريخ</th><th>الصنف</th><th>المقاس</th><th>داخل</th><th>خارج</th><th></th></tr></thead><tbody id="b3"></tbody></table></div>
+</section>
+<section id="s3" hidden>
+<form id="f3">
+<input name="name" placeholder="اسم المستخدم" required><input name="email" type="email" placeholder="الإيميل" required><input name="password" type="password" minlength="6" placeholder="كلمة السر" required>
+<div id="perms" style="grid-column:1/-1"></div>
+<button>إضافة مستخدم</button>
+</form>
+<div class="wrap"><table><thead><tr><th>الاسم</th><th>الإيميل</th><th>الصلاحيات</th><th></th></tr></thead><tbody id="b4"></tbody></table></div>
+</section>
+</div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// الصق هنا بيانات مشروعك من Firebase
+const firebaseConfig = {
+  apiKey: "AIzaSyAKO8b7TZAnNI7DcImkyRZ43HW9-cBBwrk",
+  authDomain: "khattab-for-mirors.firebaseapp.com",
+  projectId: "khattab-for-mirors",
+  appId: "1:520781105:web:c58bf593f372bcd1058410"
+};
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const n=v=>(Math.round(v*100)/100).toLocaleString('en');
+const d=new Date(), today=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const data={cash:[],stock:[]}, ready={}; let db=null;
+document.querySelectorAll('[type=date]').forEach(i=>i.value=today);
+[1,2,3].forEach(k=>$('t'+k).onclick=()=>[1,2,3].forEach(j=>{$('s'+j).hidden=j!==k;$('t'+j).setAttribute('aria-selected',j===k)}));
+
+function row(body,cells,del){
+  const tr=$(body).insertRow();
+  cells.forEach(([t,c])=>{const td=tr.insertCell();td.textContent=t;if(c)td.className=c});
+  if(del){const b=document.createElement('button');b.textContent='حذف';
+    b.onclick=async()=>{if(b.textContent==='حذف'){b.textContent='تأكيد الحذف';return}
+      try{await del()}catch(e){$('msg').textContent='لم يتم الحذف. حاول مرة أخرى.'}};
+    tr.insertCell().append(b)}
+}
+function empty(body,text){if(!$(body).rows.length){const td=$(body).insertRow().insertCell();td.colSpan=6;td.style.whiteSpace='normal';td.textContent=text}}
+const sorted=a=>[...a].sort((x,y)=>y.date.localeCompare(x.date)||y.at-x.at);
+const key=r=>JSON.stringify([r.item,r.size||'']);
+function totals(){const m=new Map();data.stock.forEach(r=>{const k=key(r),t=m.get(k)||{item:r.item,size:r.size||'',in:0,out:0};t[r.type]+=r.qty;m.set(k,t)});return m}
+function remover(c,id){return async()=>{if(db)await db.doc(c+'/'+id).delete();else{data[c]=data[c].filter(r=>r.id!==id);render()}}}
+
+let local=false;
+const match=(p,r,...f)=>{const q=$('q'+p).value.trim().toLowerCase();return(!q||q.split(/\s+/).every(w=>f.some(v=>String(v||'').toLowerCase().includes(w))))};
+const inRange=(p,r)=>(!$('from'+p).value||r.date>=$('from'+p).value)&&(!$('to'+p).value||r.date<=$('to'+p).value);
+const active=p=>['q','from','to'].some(k=>$(k+p).value);
+function fillCats(){const t=$('f1').elements.type.value;$('cats').textContent='';
+  new Set(data.cash.filter(r=>r.type===t&&r.cat).map(r=>r.cat)).forEach(v=>{const o=document.createElement('option');o.value=v;$('cats').append(o)})}
+function render(){
+  if(local)try{localStorage.setItem('daftar',JSON.stringify(data))}catch(e){$('msg').textContent='تعذّر الحفظ على هذا الجهاز.'}
+  ['b1','b2','b3'].forEach(b=>$(b).textContent='');
+  let di=0,dout=0,bal=0,fi=0,fo=0;fillCats();
+  sorted(data.cash).forEach(r=>{const i=r.type==='in';bal+=i?r.amount:-r.amount;
+    if(r.date===today)i?di+=r.amount:dout+=r.amount;
+    if(!match(1,r,r.cat,r.note)||!inRange(1,r))return;
+    i?fi+=r.amount:fo+=r.amount;
+    row('b1',[[r.date],[r.cat||''],[r.note],[i?n(r.amount):'','in'],[i?'':n(r.amount),'out']],remover('cash',r.id))});
+  $('res1').hidden=!active(1);$('res1').textContent='نتيجة البحث: وارد '+n(fi)+'، مصروف '+n(fo)+'، الصافي '+n(fi-fo);
+  $('dIn').textContent=n(di);$('dOut').textContent=n(dout);$('bal').textContent=n(bal);
+  $('items').textContent='';
+  new Set(data.stock.map(r=>r.item)).forEach(v=>{const o=document.createElement('option');o.value=v;$('items').append(o)});
+  let sb=0,si=0,so=0;
+  totals().forEach(t=>{if(!match(2,t,t.item,t.size))return;sb+=t.in-t.out;row('b2',[[t.item],[t.size],[n(t.in),'in'],[n(t.out),'out'],[n(t.in-t.out)]])});
+  sorted(data.stock).filter(r=>match(2,r,r.item,r.size)&&inRange(2,r)).forEach(r=>{r.type==='in'?si+=r.qty:so+=r.qty;row('b3',[[r.date],[r.item],[r.size||''],[r.type==='in'?n(r.qty):'','in'],[r.type==='out'?n(r.qty):'','out']],remover('stock',r.id))});
+  $('res2').hidden=!active(2);$('res2').textContent='الرصيد الحالي: '+n(sb)+'، وفي الفترة: داخل '+n(si)+'، خارج '+n(so);
+  empty('b1',active(1)?'لا توجد نتائج لهذا البحث.':'لا توجد عمليات بعد. سجّل أول عملية من النموذج بالأعلى.');
+  empty('b2',active(2)?'لا يوجد صنف بهذا الاسم.':'أضف أول صنف ليظهر رصيده هنا.');empty('b3','لا توجد حركات بعد.');
+}
+
+function handle(form,c,num){
+  $(form).onsubmit=async e=>{e.preventDefault();
+    const f=e.target, r=Object.fromEntries(new FormData(f));r[num]=Number(r[num]);r.at=Date.now();
+    if(c==='cash'){r.cat=r.cat.trim();if(!r.cat)return}
+    if(c==='stock'){r.item=r.item.trim();r.size=r.size.trim();if(!r.item||!r.size)return;
+      const t=totals().get(key(r))||{in:0,out:0};
+      if(r.type==='out'&&r.qty>t.in-t.out){$('msg').textContent='الكمية أكبر من الرصيد المتاح: '+n(t.in-t.out);return}}
+    const btn=f.querySelector('button');btn.disabled=true;$('msg').textContent='';
+    try{if(db)await db.collection(c).doc(crypto.randomUUID()).set(r);else{data[c].push({...r,id:crypto.randomUUID()});render()}
+      f.reset();f.date.value=today}
+    catch(err){$('msg').textContent='لم يتم الحفظ. حاول مرة أخرى.'}
+    btn.disabled=false}
+}
+[1,2].forEach(p=>{['q','from','to'].forEach(k=>$(k+p).oninput=render);
+  $('clr'+p).onclick=()=>{['q','from','to'].forEach(k=>$(k+p).value='');render()}});
+$('f1').elements.type.onchange=fillCats;
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='backup-'+today+'.json';a.click()};
+$('load').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(!Array.isArray(x.cash)||!Array.isArray(x.stock))throw 0;
+  ['cash','stock'].forEach(c=>{const have=new Set(data[c].map(r=>r.id));data[c].push(...x[c].filter(r=>!have.has(r.id)))});render();$('msg').textContent='تم استرجاع النسخة.'}
+  catch(err){$('msg').textContent='الملف ده مش نسخة احتياطية صالحة.'}e.target.value=''};
+handle('f1','cash','amount');handle('f2','stock','qty');
+
+const enable=()=>{$('msg').textContent='';document.querySelectorAll('form button').forEach(b=>b.disabled=false)};
+const P={cashView:'يشوف الحسابات',cashAdd:'يسجل حسابات',stockView:'يشوف المخزن',stockAdd:'يضيف ويصرف مخزن',del:'يمسح عمليات'};
+for(const k in P){const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.name=k;l.append(i,' '+P[k]+'  ');$('perms').append(l)}
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth();
+const show=m=>$('msg').textContent=m;
+$('login').onsubmit=async e=>{e.preventDefault();show('جارٍ الدخول…');const f=e.target.elements;
+  try{await auth.signInWithEmailAndPassword(f.email.value,f.pass.value)}catch(err){show('الإيميل أو كلمة السر غلط، أو مفيش اتصال.')}};
+$('logout').onclick=async()=>{await auth.signOut();location.reload()};
+auth.onAuthStateChanged(u=>{
+  $('login').hidden=!!u;
+  if(!u)return show('');
+  db=firebase.firestore();let first;
+  db.doc('users/'+u.uid).onSnapshot(s=>{
+    const me=s.data(), now=JSON.stringify(me||null);
+    if(first!==undefined){if(now!==first)location.reload();return}
+    first=now;
+    if(!me||me.active!==true){$('app').hidden=false;document.querySelector('nav').hidden=true;['s1','s2'].forEach(i=>$(i).hidden=true);return show(!me?'مفيش مستند في users بالـ ID ده: '+u.uid+' (اعمله بنفس الحروف بالظبط).'
+      :'المستند موجود، لكن حقل active مش مظبوط. الحقول الموجودة: '+Object.entries(me).map(([k,v])=>'['+k+'] '+typeof v+' = '+v).join(' ، '))}
+    start(me);
+  },()=>show('تعذّر قراءة صلاحياتك. راجع قواعد Firestore.'));
+});
+function start(me){
+  const can=k=>me.admin===true||me[k]===true;
+  show('');$('app').hidden=false;$('who').textContent=me.name;
+  $('t1').hidden=!can('cashView');$('t2').hidden=!can('stockView');$('t3').hidden=!me.admin;
+  $('f1').hidden=!can('cashAdd');$('f2').hidden=!can('stockAdd');
+  if(!can('del'))$('app').classList.add('nodel');
+  $(can('cashView')?'t1':'t2').click();
+  if(!can('cashView')&&!can('stockView'))$('s2').hidden=true;
+  document.querySelectorAll('form button').forEach(b=>b.disabled=false);
+  [['cash','cashView'],['stock','stockView']].forEach(([c,k])=>{if(can(k))db.collection(c).onSnapshot(q=>{
+    data[c]=q.docs.map(x=>({...x.data(),id:x.id}));render()},()=>show('تعذّر تحميل البيانات.'))});
+  if(me.admin)users();
+}
+function users(){
+  const second=firebase.initializeApp(firebaseConfig,'second').auth();
+  second.setPersistence(firebase.auth.Auth.Persistence.NONE);
+  $('f3').onsubmit=async e=>{e.preventDefault();const f=e.target.elements;
+    const doc={name:f.name.value.trim(),email:f.email.value.trim(),admin:false,active:true};
+    for(const k in P)doc[k]=f[k].checked;
+    if(doc.cashAdd)doc.cashView=true;if(doc.stockAdd)doc.stockView=true;
+    try{const c=await second.createUserWithEmailAndPassword(doc.email,f.password.value);
+      await db.doc('users/'+c.user.uid).set(doc);await second.signOut();e.target.reset();show('تمت إضافة المستخدم.')}
+    catch(err){show('لم تتم الإضافة: '+err.code)}};
+  db.collection('users').onSnapshot(q=>{$('b4').textContent='';q.docs.forEach(x=>{const m=x.data(),tr=$('b4').insertRow();
+    [m.name,m.email||'',m.admin?'مدير':Object.keys(P).filter(k=>m[k]).map(k=>P[k]).join('، ')].forEach(t=>tr.insertCell().textContent=t);
+    const td=tr.insertCell();if(m.admin)return;
+    const b=document.createElement('button');b.textContent=m.active?'إيقاف':'تفعيل';
+    b.onclick=()=>x.ref.update({active:!m.active}).catch(()=>show('لم يتم التعديل.'));td.append(b);
+    for(const k in P){const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.checked=m[k];
+      i.onchange=()=>x.ref.update({[k]:i.checked}).catch(()=>show('لم يتم التعديل.'));l.append(' ',i,P[k]);td.append(l)}
+  })});
+}
+render();
+</script>
+</body>
+</html>
